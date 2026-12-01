@@ -56,25 +56,22 @@ change them without touching the code.
 ## Run
 
 ```
-python run.py
-```
-
-```
 pip install -r requirements.txt
+python run.py
+python src/make_figures.py   # optional: redraw the figures in docs/
 ```
 
-Needs Python 3.10+. Runs in about a second. `python src/make_figures.py`
-redraws the figures in `docs/`. To push
-alerts to a chat group, set `ALERT_WEBHOOK_URL` to a bot webhook.
+Needs Python 3.10+. The replay runs in about a second. To push alerts to a
+chat group, set `ALERT_WEBHOOK_URL` to a bot webhook.
 
 ## Results of the replay (70 days, 10,000 cycles, 339 machine stops)
 
 | Check | Result |
 |---|---|
 | Stops with a labelled cause, cause correctly diagnosed | 329 of 330 |
-| Stops with no labelled cause, sent to an engineer as "unknown" | 9 |
+| Stops with no labelled cause in the data (9) | 8 sent to an engineer as "unknown", 1 matched the tool-life rule |
 | Stops warned at least once in the 2 h before (by mode) | tool wear 46/46, heat 87/115, overstrain 68/98, power 14/95 |
-| Median warning lead time | 60-90 min |
+| Median warning lead time (look-back capped at 2 h) | 60-90 min |
 | Early alerts followed by a stop within 2 h | 57% |
 | Reject-counter fault detected | 20 min after it started |
 | Alerts per day | about 22 (12 preventive, 10 on stops or low yield) |
