@@ -1,0 +1,101 @@
+# Rules the agent runs. In a real factory these come from interviews with the
+# on-site process engineers and the quality team; the code never hard-codes them.
+# Conditions are pandas expressions over the derived columns:
+#   temp_diff_k   process temperature - air temperature (K)
+#   spindle_rpm   spindle speed (rpm)
+#   power_w       mechanical power = torque * angular speed (W)
+#   strain_ratio  tool_wear * torque / strain limit for this product grade
+#   tool_wear_min minutes of tool use since the last tool change
+
+strain_limit_by_grade:     # minNm, overstrain limit per product grade
+  L: 11000
+  M: 12000
+  H: 13000
+
+process_rules:
+  # ---- Heat dissipation -----------------------------------------------------
+  - id: HDF_CRIT
+    family: heat
+    level: critical
+    condition: "temp_diff_k < 8.6 and spindle_rpm < 1380"
+    likely_cause: "Heat is not dissipating: process/air temperature gap below 8.6 K at low spindle speed"
+    action: "Check coolant flow and cabinet fan; raise spindle speed"
+    owner: maintenance
+  - id: HDF_WARN
+    family: heat
+    level: warning
+    condition: "temp_diff_k < 9.0 and spindle_rpm < 1420"
+    likely_cause: "Cooling margin is shrinking"
+    action: "Check coolant level before next work order"
+    owner: maintenance
+
+  # ---- Power -----------------------------------------------------------------
+  - id: PWF_CRIT
+    family: power
+    level: critical
+    condition: "power_w < 3500 or power_w > 9000"
+    likely_cause: "Spindle power outside the 3500-9000 W operating window"
+    action: "Check load and speed set-points; inspect drive"
+    owner: process_engineering
+  - id: PWF_WARN
+    family: power
+    level: warning
+    condition: "(power_w >= 3500 and power_w < 3800) or (power_w > 8600 and power_w <= 9000)"
+    likely_cause: "Spindle power close to the edge of its operating window"
+    action: "Review set-points for this product grade"
+    owner: process_engineering
+
+  # ---- Overstrain ------------------------------------------------------------
+  - id: OSF_CRIT
+    family: strain
+    level: critical
+    condition: "strain_ratio > 1.0"
+    likely_cause: "Tool overstrained: tool wear x torque above the limit for this grade"
+    action: "Stop and change tool; lower torque"
+    owner: maintenance
+  - id: OSF_WARN
+    family: strain
+    level: warning
+    condition: "strain_ratio > 0.85 and strain_ratio <= 1.0"
+    likely_cause: "Tool strain above 85% of the limit"
+    action: "Plan a tool change at the next convenient stop"
+    owner: maintenance
+
+  # ---- Tool wear -------------------------------------------------------------
+  - id: TWF_CRIT
+    family: tool_wear
+    level: critical
+    condition: "tool_wear_min >= 200"
+    likely_cause: "Tool past its 200-minute service life"
+    action: "Change tool now"
+    owner: maintenance
+  - id: TWF_WARN
+    family: tool_wear
+    level: warning
+    condition: "tool_wear_min >= 180 and tool_wear_min < 200"
+    likely_cause: "Tool approaching end of service life"
+    action: "Prepare a replacement tool"
+    owner: maintenance
+
+quality_rules:
+  yield_warning: 0.95        # inspector-verified good / produced
+  yield_critical: 0.90
+  min_capture_ratio: 0.70    # machine-counted rejects / inspector-found defects, rolling
+  mismatch_window: 6         # cycles in the rolling window (1 h)
+
+routing:
+  teams:
+    maintenance: "Maintenance team"
+    process_engineering: "Process engineering"
+    quality: "Quality team"
+    mes_admin: "MES / IT admin"
+  shift_leads:               # quality alerts are also passed to the shift on duty
+    A: "Shift lead A (06-14)"
+    B: "Shift lead B (14-22)"
+    C: "Shift lead C (22-06)"
+  escalation:
+    to: "Production manager"
+    after_minutes: 30        # critical alerts not acknowledged within 30 min
+
+alerting:
+  cooldown_cycles: 6         # do not repeat the same rule on the same tool for 6 cycles (1 h)

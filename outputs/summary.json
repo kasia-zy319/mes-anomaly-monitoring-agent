@@ -1,0 +1,11 @@
+{
+  "period": "2025-07-01 to 2025-09-08",
+  "days": 70,
+  "cycles": 10000,
+  "faults": 339,
+  "warning_precision": 0.5663082437275986,
+  "defect_rate_actual": 0.0247986,
+  "defect_rate_scenario": 0.018977780850843597,
+  "stops_prevented_scenario": 196,
+  "total_alerts": 1562
+}
