@@ -117,7 +117,8 @@ def fig_counter(df, alerts):
     ax.plot(h.index, h["inspected_defects"], color=BLUE, linewidth=2, label="Defects found by inspectors")
     ax.plot(h.index, h["machine_rejects"], color=ORANGE, linewidth=2, label="Rejects counted by machine")
     ax.axvline(det_t, color=TEXT2, linewidth=1)
-    ax.annotate(f"Agent alerts quality team\nand MES admin at {det_t:%H:%M},\n20 min after the fault starts",
+    ax.annotate(f"Agent alerts quality team\nand MES admin at {det_t:%H:%M},\n"
+                f"{int((det_t - pd.Timestamp('2025-08-12 06:00')).total_seconds() // 60)} min after the fault starts",
                 (det_t, h.values.max() * 0.82), xytext=(-10, 0), textcoords="offset points",
                 fontsize=9, color=TEXT, ha="right", va="center")
     ax.set_ylim(0, h.values.max() * 1.18)

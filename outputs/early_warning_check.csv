@@ -71,7 +71,7 @@ cycle_id,mode,warned,lead_minutes
 2672,TWF,True,70.0
 2762,OSF,True,100.0
 2859,OSF,True,100.0
-2865,TWF,True,120.0
+2865,TWF,True,110.0
 2880,PWF,False,
 2942,TWF,True,90.0
 3001,PWF,True,30.0
@@ -254,7 +254,7 @@ cycle_id,mode,warned,lead_minutes
 5395,OSF,True,70.0
 5400,OSF,True,120.0
 5401,OSF,True,70.0
-5402,TWF,True,80.0
+5402,TWF,True,60.0
 5402,OSF,True,80.0
 5489,OSF,True,30.0
 5491,PWF,False,
@@ -265,7 +265,7 @@ cycle_id,mode,warned,lead_minutes
 5910,TWF,True,90.0
 5910,PWF,False,
 5910,OSF,True,50.0
-6000,TWF,True,70.0
+6000,TWF,True,120.0
 6025,PWF,False,
 6079,OSF,False,
 6154,OSF,False,

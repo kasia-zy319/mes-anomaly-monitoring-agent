@@ -42,7 +42,7 @@ def evaluate(df: pd.DataFrame, alerts: pd.DataFrame, truth: pd.DataFrame, cfg: d
     diag_df = pd.DataFrame(diag_rows)
 
     # ---- 2. Early warning before each fault ---------------------------------
-    pre = al[al["kind"].isin(["process_warning", "process_risk"])]
+    pre = al[al["kind"].isin(["process_warning", "process_out_of_range"])]
     ew_rows = []
     for _, f in faults.iterrows():
         i = idx_of_cycle[f["cycle_id"]]
@@ -75,7 +75,19 @@ def evaluate(df: pd.DataFrame, alerts: pd.DataFrame, truth: pd.DataFrame, cfg: d
         + prev_rows["units_produced"].sum() * normal_rate
     total_units = df["units_produced"].sum()
 
+    # ---- 5. Output and counter episodes (simulated) -------------------------
+    def first_alert(kind, start):
+        a = alerts[(alerts["kind"] == kind) & (pd.to_datetime(alerts["timestamp"]) >= start)]
+        return pd.to_datetime(a["timestamp"]).min() if len(a) else None
+
+    slow_start = pd.Timestamp("2025-07-22 06:00")
+    slow_alert = first_alert("quality_output", slow_start)
+    cnt_start = pd.Timestamp("2025-08-12 06:00")
+    cnt_alert = first_alert("quality_count_mismatch", cnt_start)
+
     return {
+        "slowdown_detected_after_min": (slow_alert - slow_start).seconds // 60 if slow_alert is not None else None,
+        "counter_fault_detected_after_min": (cnt_alert - cnt_start).seconds // 60 if cnt_alert is not None else None,
         "period": f"{df['timestamp'].min():%Y-%m-%d} to {df['timestamp'].max():%Y-%m-%d}",
         "days": days,
         "cycles": len(df),

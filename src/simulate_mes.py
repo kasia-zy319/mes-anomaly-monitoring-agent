@@ -11,8 +11,9 @@ table so the sensor data stays untouched.
 Output (data/mes/):
   machine_cycles.csv  one row per cycle: time, shift, work order, sensor values,
                       machine fault flag (what the MES would log)
-  inspection.csv      one row per cycle: units produced, machine-reported good
-                      units, inspector-verified good units, inspector id
+  inspection.csv      one row per cycle: units produced (machine counter),
+                      machine-reported good units, inspector-verified good
+                      units, inspector id
 """
 from pathlib import Path
 
@@ -26,7 +27,10 @@ OUT = ROOT / "data" / "mes"
 SEED = 42
 START = pd.Timestamp("2025-07-01 06:00")
 CYCLE_MINUTES = 10          # one cycle every 10 minutes -> 10,000 cycles ~ 69 days
-UNITS_PER_CYCLE = 500       # units produced per cycle (batch)
+# Planned output per 10-minute cycle by shift (night shift runs a little slower)
+UNITS_PER_CYCLE = {"A": 500, "B": 500, "C": 470}
+# Simulated feeding problem: the line runs at ~80% speed for 30 hours in July
+SLOWDOWN = ("2025-07-22 06:00", "2025-07-23 12:00")
 WORK_ORDER_SIZE = 48        # cycles per work order (~8 hours)
 
 
@@ -66,10 +70,18 @@ def main() -> None:
     # evaluation, never by the agent.
     truth = raw[["UDI", "TWF", "HDF", "PWF", "OSF", "RNF"]].rename(columns={"UDI": "cycle_id"})
 
-    # ---- Simulated inspection records ---------------------------------------
-    units = np.full(n, UNITS_PER_CYCLE)
-    # Normal cycles: ~1.5% defects. Faulty cycles: 20-40% defects.
-    base_rate = rng.beta(3, 200, size=n)                       # mean ~1.5%
+    # ---- Simulated output and inspection records ---------------------------
+    shift = cycles["shift"]
+    planned = shift.map(UNITS_PER_CYCLE).to_numpy()
+    units = planned * rng.uniform(0.97, 1.03, size=n)
+    # A machine stop loses part of the cycle's output
+    units = np.where(cycles["machine_fault"] == 1, units * rng.uniform(0.3, 0.7, size=n), units)
+    slow = (cycles["timestamp"] >= SLOWDOWN[0]) & (cycles["timestamp"] < SLOWDOWN[1])
+    units = np.where(slow, units * 0.8, units)
+    units = np.round(units).astype(int)
+
+    # Normal cycles: ~1.5% defects (night shift ~2%). Faulty cycles: 20-40%.
+    base_rate = np.where(shift == "C", rng.beta(4, 200, size=n), rng.beta(3, 200, size=n))
     fault_rate = rng.uniform(0.20, 0.40, size=n)
     defect_rate = np.where(cycles["machine_fault"] == 1, fault_rate, base_rate)
     defects = rng.binomial(units, defect_rate)

@@ -1,17 +1,39 @@
-# Rules the agent runs. In a real factory these come from interviews with the
+# Everything the agent checks against. In a real factory these come from the
 # on-site process engineers and the quality team; the code never hard-codes them.
-# Conditions are pandas expressions over the derived columns:
+# The values here are simulated stand-ins for the engineers' standards.
+#
+# Indicators available to limits and rules (computed in src/connector.py):
+#   air_temp_k, process_temp_k, spindle_rpm, torque_nm, tool_wear_min  (raw)
 #   temp_diff_k   process temperature - air temperature (K)
-#   spindle_rpm   spindle speed (rpm)
 #   power_w       mechanical power = torque * angular speed (W)
 #   strain_ratio  tool_wear * torque / strain limit for this product grade
-#   tool_wear_min minutes of tool use since the last tool change
+
+# ---------------------------------------------------------------------------
+# 1. Process parameter limits: the normal operating range of each indicator.
+#    "default" applies to every product grade; a grade can override a value.
+#    Any reading outside its range triggers diagnosis.
+# ---------------------------------------------------------------------------
+process_parameter_limits:
+  default:
+    air_temp_k:     {min: 295.0, max: 305.0}
+    process_temp_k: {min: 305.5, max: 314.0}
+    spindle_rpm:    {min: 1250,  max: 2500}
+    torque_nm:      {min: 15,    max: 65}
+    tool_wear_min:  {max: 200}
+    power_w:        {min: 3500,  max: 9000}
+    strain_ratio:   {max: 1.0}
 
 strain_limit_by_grade:     # minNm, overstrain limit per product grade
   L: 11000
   M: 12000
   H: 13000
 
+# ---------------------------------------------------------------------------
+# 2. Diagnosis rules: when a limit is broken or the machine stops, these map the
+#    pattern in the indicators to a likely cause, an action and an owner.
+#    level "critical" = diagnosis rule; level "warning" = early warning
+#    (an extension beyond the original project, see README).
+# ---------------------------------------------------------------------------
 process_rules:
   # ---- Heat dissipation -----------------------------------------------------
   - id: HDF_CRIT
@@ -77,11 +99,26 @@ process_rules:
     action: "Prepare a replacement tool"
     owner: maintenance
 
+# ---------------------------------------------------------------------------
+# 3. Finished-goods quality: output and yield baselines per shift.
+# ---------------------------------------------------------------------------
 quality_rules:
-  yield_warning: 0.95        # inspector-verified good / produced
-  yield_critical: 0.90
-  min_capture_ratio: 0.70    # machine-counted rejects / inspector-found defects, rolling
-  mismatch_window: 6         # cycles in the rolling window (1 h)
+  output_baseline_per_cycle:   # planned units per 10-minute cycle
+    A: 500
+    B: 500
+    C: 470
+  yield_baseline:              # expected inspector-verified yield
+    A: 0.985
+    B: 0.985
+    C: 0.980
+  output_window: 12            # cycles (2 h) summed before judging output
+  output_alert_below: 0.85     # alert when 2-h output < 85% of baseline
+  output_recover_above: 0.92   # episode closes only once output is back above 92%
+  yield_warning_drop: 0.04     # warning when yield is 4 points below baseline
+  yield_critical_drop: 0.08    # critical when 8 points below baseline
+  # Extension beyond the original project: machine counter vs inspectors
+  min_capture_ratio: 0.70      # machine-counted rejects / inspector-found defects, rolling
+  mismatch_window: 6
 
 routing:
   teams:
@@ -89,13 +126,13 @@ routing:
     process_engineering: "Process engineering"
     quality: "Quality team"
     mes_admin: "MES / IT admin"
-  shift_leads:               # quality alerts are also passed to the shift on duty
+  shift_leads:                 # the quality team passes quality alerts on to the shift on duty
     A: "Shift lead A (06-14)"
     B: "Shift lead B (14-22)"
     C: "Shift lead C (22-06)"
   escalation:
     to: "Production manager"
-    after_minutes: 30        # critical alerts not acknowledged within 30 min
+    after_minutes: 30          # critical alerts not acknowledged within 30 min
 
 alerting:
-  cooldown_cycles: 6         # do not repeat the same rule on the same tool for 6 cycles (1 h)
+  cooldown_cycles: 6           # do not repeat the same alert on the same tool for 6 cycles (1 h)

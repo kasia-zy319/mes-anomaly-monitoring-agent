@@ -37,7 +37,8 @@ def load_cycles(strain_limits: dict) -> pd.DataFrame:
     df["tool_life_id"] = (df["tool_wear_min"].diff() < 0).cumsum()
 
     # Quality indicators
-    df["yield_rate"] = df["inspected_good"] / df["units_produced"]
+    df["machine_yield"] = df["machine_reported_good"] / df["units_produced"]
+    df["yield_rate"] = df["inspected_good"] / df["units_produced"]      # inspector-verified
     df["machine_rejects"] = df["units_produced"] - df["machine_reported_good"]
     df["inspected_defects"] = df["units_produced"] - df["inspected_good"]
     return df

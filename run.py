@@ -47,7 +47,8 @@ def main():
 
     summary = {k: res[k] for k in ["period", "days", "cycles", "faults", "warning_precision",
                                    "defect_rate_actual", "defect_rate_scenario",
-                                   "stops_prevented_scenario"]}
+                                   "stops_prevented_scenario", "slowdown_detected_after_min",
+                                   "counter_fault_detected_after_min"]}
     summary["total_alerts"] = len(alerts)
     with open(OUT / "summary.json", "w") as f:
         json.dump(summary, f, indent=2, default=str)
